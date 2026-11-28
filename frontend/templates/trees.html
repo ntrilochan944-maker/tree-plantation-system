@@ -1,0 +1,152 @@
+{% extends "base.html" %}
+
+{% block title %}Tree Registration & Directory{% endblock %}
+
+{% block page_title %}
+<i class="fa-solid fa-tree" style="color: var(--primary);"></i> Tree Inventory & Registration
+{% endblock %}
+
+{% block content %}
+<!-- Search and Filter Bar -->
+<div class="filter-bar">
+    <form method="GET" action="{{ url_for('main.trees_list') }}" style="display: flex; flex-wrap: wrap; gap: 12px; width: 100%; align-items: center;">
+        <!-- Search Input -->
+        <div style="flex: 2; min-width: 200px; position: relative;">
+            <input type="text" name="search" class="form-control" placeholder="Search by Tree Code, Name, or Species..." value="{{ current_search }}" style="padding-left: 36px; width: 100%;">
+            <i class="fa-solid fa-magnifying-glass" style="position: absolute; left: 12px; top: 11px; color: var(--text-light);"></i>
+        </div>
+
+        <!-- Filter: Species -->
+        <div style="flex: 1; min-width: 160px;">
+            <select name="species" class="form-select" style="width: 100%;">
+                <option value="">All Species</option>
+                {% for sp in species_list %}
+                    <option value="{{ sp }}" {% if current_species == sp %}selected{% endif %}>{{ sp }}</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <!-- Filter: Health Status -->
+        <div style="flex: 1; min-width: 150px;">
+            <select name="health_status" class="form-select" style="width: 100%;">
+                <option value="">All Health Statuses</option>
+                <option value="Healthy" {% if current_health == 'Healthy' %}selected{% endif %}>Healthy</option>
+                <option value="Needs Attention" {% if current_health == 'Needs Attention' %}selected{% endif %}>Needs Attention</option>
+                <option value="Critical" {% if current_health == 'Critical' %}selected{% endif %}>Critical</option>
+                <option value="Dead" {% if current_health == 'Dead' %}selected{% endif %}>Dead</option>
+            </select>
+        </div>
+
+        <!-- Filter: Location -->
+        <div style="flex: 1; min-width: 160px;">
+            <select name="location_id" class="form-select" style="width: 100%;">
+                <option value="">All Locations</option>
+                {% for loc in locations_list %}
+                    <option value="{{ loc.id }}" {% if current_location == (loc.id|string) %}selected{% endif %}>{{ loc.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <!-- Buttons -->
+        <div style="display: flex; gap: 8px;">
+            <button type="submit" class="btn btn-primary btn-sm">
+                <i class="fa-solid fa-filter"></i> Apply
+            </button>
+            {% if current_search or current_species or current_health or current_location %}
+                <a href="{{ url_for('main.trees_list') }}" class="btn btn-secondary btn-sm" title="Clear filters">
+                    <i class="fa-solid fa-xmark"></i> Clear
+                </a>
+            {% endif %}
+        </div>
+    </form>
+</div>
+
+<!-- Trees Table Card -->
+<div class="card">
+    <div class="card-header">
+        <h2 class="card-title">
+            <span>Trees Catalog</span>
+            <span style="font-size: 13px; font-weight: normal; color: var(--text-muted); margin-left: 8px;">
+                ({{ trees|length }} records found)
+            </span>
+        </h2>
+        <a href="{{ url_for('main.add_tree') }}" class="btn btn-primary btn-sm">
+            <i class="fa-solid fa-plus"></i> Add New Tree
+        </a>
+    </div>
+
+    <div class="table-responsive">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Tree Code</th>
+                    <th>Name</th>
+                    <th>Botanical Species</th>
+                    <th>Location</th>
+                    <th>Planted On</th>
+                    <th>Height (Init / Curr)</th>
+                    <th>Health Status</th>
+                    <th>Watering</th>
+                    <th style="text-align: right;">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% if trees %}
+                    {% for tree in trees %}
+                        <tr>
+                            <td><code>{{ tree.tree_code }}</code></td>
+                            <td style="font-weight: 600;">
+                                <a href="javascript:void(0)" onclick="viewTreeDetails({{ tree.id }})">
+                                    {{ tree.name }}
+                                </a>
+                            </td>
+                            <td style="font-style: italic; color: #475569;">{{ tree.species }}</td>
+                            <td>
+                                <div>{{ tree.location_name or 'Unassigned' }}</div>
+                                {% if tree.location_city %}
+                                    <small style="color: var(--text-muted);">{{ tree.location_city }}</small>
+                                {% endif %}
+                            </td>
+                            <td>{{ tree.plantation_date }}</td>
+                            <td>{{ tree.initial_height }}m &rarr; <strong>{{ tree.current_height }}m</strong></td>
+                            <td>
+                                {% if tree.health_status == 'Healthy' %}
+                                    <span class="badge badge-healthy"><i class="fa-solid fa-circle-check"></i> Healthy</span>
+                                {% elif tree.health_status == 'Needs Attention' %}
+                                    <span class="badge badge-attention"><i class="fa-solid fa-triangle-exclamation"></i> Needs Attention</span>
+                                {% elif tree.health_status == 'Critical' %}
+                                    <span class="badge badge-critical"><i class="fa-solid fa-radiation"></i> Critical</span>
+                                {% else %}
+                                    <span class="badge badge-dead"><i class="fa-solid fa-skull"></i> Dead</span>
+                                {% endif %}
+                            </td>
+                            <td>{{ tree.watering_frequency }}</td>
+                            <td style="text-align: right; white-space: nowrap;">
+                                <button type="button" class="btn btn-secondary btn-sm" onclick="viewTreeDetails({{ tree.id }})" title="View Details">
+                                    <i class="fa-solid fa-eye"></i>
+                                </button>
+                                <a href="{{ url_for('main.edit_tree', tree_id=tree.id) }}" class="btn btn-secondary btn-sm" title="Edit Tree">
+                                    <i class="fa-solid fa-pen-to-square"></i>
+                                </a>
+                                <button type="button" class="btn btn-danger btn-sm" onclick="confirmDelete('{{ url_for('main.delete_tree', tree_id=tree.id) }}', 'Tree {{ tree.tree_code }} ({{ tree.name }})')" title="Delete Tree">
+                                    <i class="fa-solid fa-trash"></i>
+                                </button>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                {% else %}
+                    <tr>
+                        <td colspan="9" style="text-align: center; color: var(--text-muted); padding: 36px;">
+                            <i class="fa-solid fa-seedling fa-2x" style="color: var(--accent-border); margin-bottom: 10px; display: block;"></i>
+                            No trees match your search or filter criteria.
+                            <div style="margin-top: 10px;">
+                                <a href="{{ url_for('main.add_tree') }}" class="btn btn-primary btn-sm">Register a New Tree</a>
+                            </div>
+                        </td>
+                    </tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

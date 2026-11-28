@@ -1,0 +1,224 @@
+{% extends "base.html" %}
+
+{% block title %}Plantation Management{% endblock %}
+
+{% block page_title %}
+<i class="fa-solid fa-seedling" style="color: var(--primary);"></i> Plantation Drives & Community Events
+{% endblock %}
+
+{% block content %}
+<!-- Top Metrics & Action Bar -->
+<section class="stats-grid" style="margin-bottom: 20px;">
+    <div class="stat-card">
+        <div>
+            <div class="stat-label">Total Plantation Drives</div>
+            <div class="stat-value">{{ events|length }}</div>
+            <div class="stat-subtext">Community & civic campaigns</div>
+        </div>
+        <div class="stat-icon icon-forest">
+            <i class="fa-solid fa-calendar-check"></i>
+        </div>
+    </div>
+
+    <div class="stat-card">
+        <div>
+            <div class="stat-label">Cumulative Trees Planted</div>
+            <div class="stat-value" style="color: var(--primary);">{{ total_planted_events }}</div>
+            <div class="stat-subtext">Saplings contributed via drives</div>
+        </div>
+        <div class="stat-icon icon-emerald">
+            <i class="fa-solid fa-seedling"></i>
+        </div>
+    </div>
+</section>
+
+<!-- Filter and Action Row -->
+<div class="filter-bar">
+    <form method="GET" action="{{ url_for('main.plantation') }}" style="display: flex; gap: 12px; flex: 1; align-items: center;">
+        <div style="flex: 1; position: relative;">
+            <input type="text" name="search" class="form-control" placeholder="Search by Event Name or Organizer..." value="{{ current_search }}" style="padding-left: 36px;">
+            <i class="fa-solid fa-magnifying-glass" style="position: absolute; left: 12px; top: 11px; color: var(--text-light);"></i>
+        </div>
+        <button type="submit" class="btn btn-primary btn-sm">
+            <i class="fa-solid fa-magnifying-glass"></i> Search
+        </button>
+        {% if current_search %}
+            <a href="{{ url_for('main.plantation') }}" class="btn btn-secondary btn-sm">Clear</a>
+        {% endif %}
+    </form>
+    <button type="button" class="btn btn-success btn-sm" onclick="openAddEventModal()">
+        <i class="fa-solid fa-plus"></i> New Plantation Event
+    </button>
+</div>
+
+<!-- Events Table Card -->
+<div class="card">
+    <div class="card-header">
+        <h2 class="card-title">
+            <span>Plantation Events Log</span>
+        </h2>
+    </div>
+
+    <div class="table-responsive">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Event Name</th>
+                    <th>Date</th>
+                    <th>Location</th>
+                    <th>Trees Planted</th>
+                    <th>Organizer</th>
+                    <th>Description</th>
+                    <th style="text-align: right;">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% if events %}
+                    {% for ev in events %}
+                        <tr>
+                            <td style="font-weight: 600; color: var(--primary);">{{ ev.event_name }}</td>
+                            <td>{{ ev.event_date }}</td>
+                            <td>
+                                <div>{{ ev.location_name or 'Not specified' }}</div>
+                                {% if ev.location_city %}
+                                    <small style="color: var(--text-muted);">{{ ev.location_city }}</small>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <span class="badge badge-healthy" style="font-size: 12px;">
+                                    {{ ev.trees_planted }} Trees
+                                </span>
+                            </td>
+                            <td>{{ ev.organizer_name }}</td>
+                            <td style="max-width: 250px; font-size: 12px; color: var(--text-muted);">
+                                {{ ev.description or 'No extra description.' }}
+                            </td>
+                            <td style="text-align: right; white-space: nowrap;">
+                                <button type="button" class="btn btn-secondary btn-sm" onclick="openEditEventModal({{ ev.id }}, '{{ ev.event_name|escape }}', '{{ ev.event_date }}', '{{ ev.location_id or '' }}', {{ ev.trees_planted }}, '{{ ev.organizer_name|escape }}', '{{ ev.description|escape or '' }}')">
+                                    <i class="fa-solid fa-pen-to-square"></i>
+                                </button>
+                                <button type="button" class="btn btn-danger btn-sm" onclick="confirmDeleteEvent({{ ev.id }}, '{{ ev.event_name|escape }}')">
+                                    <i class="fa-solid fa-trash"></i>
+                                </button>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                {% else %}
+                    <tr>
+                        <td colspan="7" style="text-align: center; color: var(--text-muted); padding: 32px;">
+                            No plantation events found. Click "New Plantation Event" to add one.
+                        </td>
+                    </tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Add/Edit Event Modal -->
+<dialog id="eventModal" class="custom-modal">
+    <div class="modal-header">
+        <h3 class="modal-title" id="eventModalTitle">
+            <i class="fa-solid fa-calendar-plus" style="color: var(--primary);"></i> Add Plantation Event
+        </h3>
+        <button type="button" class="modal-close" onclick="closeModal('eventModal')">&times;</button>
+    </div>
+    <form method="POST" action="{{ url_for('main.plantation') }}" data-validate="true">
+        <input type="hidden" name="action" id="eventFormAction" value="add">
+        <input type="hidden" name="event_id" id="eventFormId" value="">
+
+        <div class="modal-body">
+            <div class="form-group">
+                <label for="event_name" class="form-label">Event Name <span style="color: #dc2626;">*</span></label>
+                <input type="text" id="event_name" name="event_name" class="form-control" placeholder="e.g. Green Earth Community Afforestation" required>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="event_date" class="form-label">Event Date <span style="color: #dc2626;">*</span></label>
+                    <input type="date" id="event_date" name="event_date" class="form-control" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="event_location_id" class="form-label">Plantation Location</label>
+                    <select id="event_location_id" name="location_id" class="form-select">
+                        <option value="">-- Choose Location --</option>
+                        {% for loc in locations %}
+                            <option value="{{ loc.id }}">{{ loc.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="trees_planted" class="form-label">Number of Trees Planted <span style="color: #dc2626;">*</span></label>
+                    <input type="number" id="trees_planted" name="trees_planted" min="1" class="form-control" value="10" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="organizer_name" class="form-label">Organizer / Team <span style="color: #dc2626;">*</span></label>
+                    <input type="text" id="organizer_name" name="organizer_name" class="form-control" placeholder="e.g. Rotary Club / Youth Guild" required>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label for="event_description" class="form-label">Event Description & Notes</label>
+                <textarea id="event_description" name="description" class="form-control" rows="3" placeholder="Provide background on saplings planted, participants, or community partners..."></textarea>
+            </div>
+        </div>
+
+        <div class="modal-footer">
+            <button type="button" class="btn btn-secondary" onclick="closeModal('eventModal')">Cancel</button>
+            <button type="submit" class="btn btn-primary" id="eventSubmitBtn">
+                <i class="fa-solid fa-check"></i> Save Event
+            </button>
+        </div>
+    </form>
+</dialog>
+
+<!-- Delete Event Form -->
+<form id="deleteEventForm" method="POST" action="{{ url_for('main.plantation') }}" style="display: none;">
+    <input type="hidden" name="action" value="delete">
+    <input type="hidden" name="event_id" id="deleteEventId" value="">
+</form>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+function openAddEventModal() {
+    document.getElementById('eventFormAction').value = 'add';
+    document.getElementById('eventFormId').value = '';
+    document.getElementById('eventModalTitle').innerHTML = '<i class="fa-solid fa-calendar-plus" style="color: var(--primary);"></i> Add Plantation Event';
+    document.getElementById('event_name').value = '';
+    document.getElementById('event_date').value = new Date().toISOString().split('T')[0];
+    document.getElementById('event_location_id').value = '';
+    document.getElementById('trees_planted').value = '25';
+    document.getElementById('organizer_name').value = '';
+    document.getElementById('event_description').value = '';
+    document.getElementById('eventSubmitBtn').innerHTML = '<i class="fa-solid fa-check"></i> Save Event';
+    window.openModal('eventModal');
+}
+
+function openEditEventModal(id, name, date, locId, trees, organizer, desc) {
+    document.getElementById('eventFormAction').value = 'edit';
+    document.getElementById('eventFormId').value = id;
+    document.getElementById('eventModalTitle').innerHTML = '<i class="fa-solid fa-pen-to-square" style="color: var(--primary);"></i> Edit Plantation Event';
+    document.getElementById('event_name').value = name;
+    document.getElementById('event_date').value = date;
+    document.getElementById('event_location_id').value = locId || '';
+    document.getElementById('trees_planted').value = trees;
+    document.getElementById('organizer_name').value = organizer;
+    document.getElementById('event_description').value = desc || '';
+    document.getElementById('eventSubmitBtn').innerHTML = '<i class="fa-solid fa-check"></i> Update Event';
+    window.openModal('eventModal');
+}
+
+function confirmDeleteEvent(id, name) {
+    if (confirm(`Are you sure you want to delete the plantation event '${name}'?`)) {
+        document.getElementById('deleteEventId').value = id;
+        document.getElementById('deleteEventForm').submit();
+    }
+}
+</script>
+{% endblock %}

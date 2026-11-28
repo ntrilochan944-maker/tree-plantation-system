@@ -1,0 +1,223 @@
+{% extends "base.html" %}
+
+{% block title %}Reports & Analytics{% endblock %}
+
+{% block page_title %}
+<i class="fa-solid fa-chart-line" style="color: var(--primary);"></i> Reports & Ecological Analytics
+{% endblock %}
+
+{% block extra_head %}
+<style>
+@media print {
+    .sidebar, .top-header, .filter-bar, .no-print, .btn {
+        display: none !important;
+    }
+    .main-wrapper {
+        margin-left: 0 !important;
+    }
+    .content-body {
+        padding: 0 !important;
+    }
+    .card {
+        box-shadow: none !important;
+        border: 1px solid #ccc !important;
+        page-break-inside: avoid;
+    }
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<!-- Top Controls & Export Bar -->
+<div class="filter-bar no-print" style="justify-content: space-between;">
+    <div>
+        <h2 style="font-size: 15px; font-weight: 700; color: #334155;">Comprehensive Analytics & Data Export</h2>
+        <p style="font-size: 12px; color: var(--text-muted);">Real-time metrics compiled directly from system records</p>
+    </div>
+    <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="window.print()">
+            <i class="fa-solid fa-print"></i> Print Report
+        </button>
+        <a href="{{ url_for('main.export_csv', type='trees') }}" class="btn btn-outline btn-sm">
+            <i class="fa-solid fa-file-csv"></i> Export Trees CSV
+        </a>
+        <a href="{{ url_for('main.export_csv', type='monitoring') }}" class="btn btn-outline btn-sm">
+            <i class="fa-solid fa-file-csv"></i> Export Monitoring CSV
+        </a>
+        <a href="{{ url_for('main.export_csv', type='maintenance') }}" class="btn btn-outline btn-sm">
+            <i class="fa-solid fa-file-csv"></i> Export Maintenance CSV
+        </a>
+    </div>
+</div>
+
+<!-- 1. Executive Summary Cards -->
+<section class="stats-grid" style="margin-bottom: 24px;">
+    <div class="stat-card">
+        <div>
+            <div class="stat-label">Total Trees Planted</div>
+            <div class="stat-value">{{ report.total_trees or 0 }}</div>
+            <div class="stat-subtext">Active forestry register</div>
+        </div>
+        <div class="stat-icon icon-forest">
+            <i class="fa-solid fa-tree"></i>
+        </div>
+    </div>
+
+    <div class="stat-card">
+        <div>
+            <div class="stat-label">Survival Index</div>
+            <div class="stat-value" style="color: var(--secondary-dark);">{{ report.survival_rate or 100.0 }}%</div>
+            <div class="stat-subtext">{{ report.dead_trees or 0 }} deceased saplings</div>
+        </div>
+        <div class="stat-icon icon-teal">
+            <i class="fa-solid fa-percent"></i>
+        </div>
+    </div>
+
+    <div class="stat-card">
+        <div>
+            <div class="stat-label">Healthy Population</div>
+            <div class="stat-value" style="color: var(--primary);">{{ report.healthy_trees or 0 }}</div>
+            <div class="stat-subtext">Zero pathogen signs</div>
+        </div>
+        <div class="stat-icon icon-emerald">
+            <i class="fa-solid fa-heart-pulse"></i>
+        </div>
+    </div>
+
+    <div class="stat-card">
+        <div>
+            <div class="stat-label">Vulnerable / Critical</div>
+            <div class="stat-value" style="color: #dc2626;">{{ (report.attention_trees or 0) + (report.critical_trees or 0) }}</div>
+            <div class="stat-subtext">Requires field intervention</div>
+        </div>
+        <div class="stat-icon icon-red">
+            <i class="fa-solid fa-triangle-exclamation"></i>
+        </div>
+    </div>
+</section>
+
+<!-- 2. Visual Charts Container -->
+<section class="charts-grid" style="margin-bottom: 24px;">
+    <!-- Monthly Plantation Bar -->
+    <div class="card">
+        <div class="card-header">
+            <h2 class="card-title">
+                <i class="fa-solid fa-chart-column" style="color: var(--primary);"></i> Monthly Plantation Progress
+            </h2>
+        </div>
+        <div class="chart-container">
+            <canvas id="monthlyPlantationChart"></canvas>
+        </div>
+    </div>
+
+    <!-- Health Distribution Doughnut -->
+    <div class="card">
+        <div class="card-header">
+            <h2 class="card-title">
+                <i class="fa-solid fa-chart-pie" style="color: var(--secondary);"></i> Tree Health Breakdown
+            </h2>
+        </div>
+        <div class="chart-container">
+            <canvas id="healthDistributionChart"></canvas>
+        </div>
+    </div>
+</section>
+
+<!-- 3. Botanical Species Biodiversity Report Table -->
+<section class="card" style="margin-bottom: 24px;">
+    <div class="card-header">
+        <h2 class="card-title">
+            <i class="fa-solid fa-dna" style="color: var(--primary);"></i> Species Biodiversity & Average Growth Report
+        </h2>
+    </div>
+    <div class="table-responsive">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Botanical Species Name</th>
+                    <th>Specimen Count</th>
+                    <th>Biodiversity Share (%)</th>
+                    <th>Mean Current Height (m)</th>
+                    <th>Growth Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% if report.species_summary %}
+                    {% for sp in report.species_summary %}
+                        <tr>
+                            <td style="font-weight: 600; font-style: italic;">{{ sp.species }}</td>
+                            <td><strong>{{ sp.tree_count }}</strong></td>
+                            <td>
+                                <div style="display: flex; align-items: center; gap: 8px;">
+                                    <div style="flex: 1; max-width: 100px; height: 6px; background: #e2e8f0; border-radius: 3px; overflow: hidden;">
+                                        <div style="width: {{ sp.percentage }}%; height: 100%; background: var(--primary);"></div>
+                                    </div>
+                                    <span>{{ sp.percentage }}%</span>
+                                </div>
+                            </td>
+                            <td>{{ sp.avg_height }} m</td>
+                            <td>
+                                <span class="badge badge-healthy">Thriving</span>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                {% else %}
+                    <tr>
+                        <td colspan="5" style="text-align: center; color: var(--text-muted); padding: 20px;">
+                            No species data available.
+                        </td>
+                    </tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<!-- 4. Location-Wise Plantation & Survival Table -->
+<section class="card">
+    <div class="card-header">
+        <h2 class="card-title">
+            <i class="fa-solid fa-map" style="color: var(--secondary-dark);"></i> Location-Wise Plantation & Survival Report
+        </h2>
+    </div>
+    <div class="table-responsive">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Plantation Site</th>
+                    <th>City / Region</th>
+                    <th>Total Trees</th>
+                    <th>Healthy</th>
+                    <th>Deceased</th>
+                    <th>Site Survival Rate</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% if report.location_summary %}
+                    {% for loc in report.location_summary %}
+                        <tr>
+                            <td style="font-weight: 600;">{{ loc.name }}</td>
+                            <td>{{ loc.city }}, {{ loc.state }}</td>
+                            <td><strong>{{ loc.total_trees }}</strong></td>
+                            <td><span style="color: var(--primary); font-weight: 600;">{{ loc.healthy }}</span></td>
+                            <td><span style="color: #dc2626;">{{ loc.dead }}</span></td>
+                            <td>
+                                <span class="badge {% if loc.survival and loc.survival >= 80 %}badge-healthy{% elif loc.survival and loc.survival >= 60 %}badge-attention{% else %}badge-critical{% endif %}">
+                                    {{ loc.survival or 100.0 }}%
+                                </span>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                {% else %}
+                    <tr>
+                        <td colspan="6" style="text-align: center; color: var(--text-muted); padding: 20px;">
+                            No location records available.
+                        </td>
+                    </tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}

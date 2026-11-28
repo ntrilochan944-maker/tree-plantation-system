@@ -1,0 +1,236 @@
+{% extends "base.html" %}
+
+{% block title %}Maintenance Logs & Field Care{% endblock %}
+
+{% block page_title %}
+<i class="fa-solid fa-hand-holding-droplet" style="color: var(--primary);"></i> Tree Maintenance & Field Care
+{% endblock %}
+
+{% block content %}
+<!-- Top Action Bar & Filter -->
+<div class="filter-bar">
+    <form method="GET" action="{{ url_for('main.maintenance') }}" style="display: flex; gap: 12px; flex: 1; align-items: center; flex-wrap: wrap;">
+        <div style="flex: 1; min-width: 200px;">
+            <select name="tree_id" class="form-select">
+                <option value="">All Maintained Trees</option>
+                {% for t in trees %}
+                    <option value="{{ t.id }}" {% if current_tree == (t.id|string) %}selected{% endif %}>
+                        {{ t.tree_code }} - {{ t.name }}
+                    </option>
+                {% endfor %}
+            </select>
+        </div>
+        <button type="submit" class="btn btn-primary btn-sm">
+            <i class="fa-solid fa-filter"></i> Filter
+        </button>
+        {% if current_tree %}
+            <a href="{{ url_for('main.maintenance') }}" class="btn btn-secondary btn-sm">Clear</a>
+        {% endif %}
+    </form>
+    <button type="button" class="btn btn-success btn-sm" onclick="openAddMaintenanceModal()">
+        <i class="fa-solid fa-plus"></i> Log Maintenance Task
+    </button>
+</div>
+
+<!-- Maintenance Records Table -->
+<div class="card">
+    <div class="card-header">
+        <h2 class="card-title">
+            <span>Maintenance Activity Log</span>
+            <span style="font-size: 13px; font-weight: normal; color: var(--text-muted); margin-left: 8px;">
+                ({{ records|length }} activities logged)
+            </span>
+        </h2>
+    </div>
+
+    <div class="table-responsive">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>Tree Code & Name</th>
+                    <th>Location</th>
+                    <th>Tasks Completed</th>
+                    <th>Notes & Observations</th>
+                    <th>Performed By</th>
+                    <th style="text-align: right;">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% if records %}
+                    {% for rec in records %}
+                        <tr>
+                            <td style="font-weight: 600;">{{ rec.maintenance_date }}</td>
+                            <td>
+                                <div><code>{{ rec.tree_code }}</code></div>
+                                <span>{{ rec.tree_name }}</span>
+                            </td>
+                            <td>{{ rec.location_name or 'General Area' }}</td>
+                            <td>
+                                <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                                    {% if rec.watering %}
+                                        <span class="badge" style="background: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd;">
+                                            <i class="fa-solid fa-droplet"></i> Watering
+                                        </span>
+                                    {% endif %}
+                                    {% if rec.fertilization %}
+                                        <span class="badge" style="background: #fef3c7; color: #b45309; border: 1px solid #fde68a;">
+                                            <i class="fa-solid fa-flask"></i> Fertilization
+                                        </span>
+                                    {% endif %}
+                                    {% if rec.pruning %}
+                                        <span class="badge" style="background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1;">
+                                            <i class="fa-solid fa-scissors"></i> Pruning
+                                        </span>
+                                    {% endif %}
+                                    {% if rec.disease_treatment %}
+                                        <span class="badge" style="background: #fee2e2; color: #b91c1c; border: 1px solid #fca5a5;">
+                                            <i class="fa-solid fa-shield-virus"></i> Treatment
+                                        </span>
+                                    {% endif %}
+                                    {% if not rec.watering and not rec.fertilization and not rec.pruning and not rec.disease_treatment %}
+                                        <span class="badge badge-dead">Inspection Only</span>
+                                    {% endif %}
+                                </div>
+                            </td>
+                            <td style="max-width: 250px; font-size: 12px; color: #475569;">
+                                {{ rec.notes or 'Routine maintenance carried out as scheduled.' }}
+                            </td>
+                            <td>{{ rec.performed_by }}</td>
+                            <td style="text-align: right; white-space: nowrap;">
+                                <button type="button" class="btn btn-secondary btn-sm" onclick="openEditMaintenanceModal({{ rec.id }}, {{ rec.tree_id }}, '{{ rec.maintenance_date }}', {{ 1 if rec.watering else 0 }}, {{ 1 if rec.fertilization else 0 }}, {{ 1 if rec.pruning else 0 }}, {{ 1 if rec.disease_treatment else 0 }}, '{{ rec.notes|escape or '' }}', '{{ rec.performed_by|escape }}')">
+                                    <i class="fa-solid fa-pen-to-square"></i>
+                                </button>
+                                <form method="POST" action="{{ url_for('main.maintenance') }}" style="display: inline;" onsubmit="return confirm('Delete this maintenance record?');">
+                                    <input type="hidden" name="action" value="delete">
+                                    <input type="hidden" name="record_id" value="{{ rec.id }}">
+                                    <button type="submit" class="btn btn-danger btn-sm" title="Delete record">
+                                        <i class="fa-solid fa-trash"></i>
+                                    </button>
+                                </form>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                {% else %}
+                    <tr>
+                        <td colspan="7" style="text-align: center; color: var(--text-muted); padding: 32px;">
+                            No maintenance records found. Click "Log Maintenance Task" to record watering or pruning.
+                        </td>
+                    </tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Add / Edit Maintenance Modal -->
+<dialog id="maintenanceModal" class="custom-modal">
+    <div class="modal-header">
+        <h3 class="modal-title" id="maintModalTitle">
+            <i class="fa-solid fa-hand-holding-droplet" style="color: var(--primary);"></i> Log Maintenance Task
+        </h3>
+        <button type="button" class="modal-close" onclick="closeModal('maintenanceModal')">&times;</button>
+    </div>
+    <form method="POST" action="{{ url_for('main.maintenance') }}" data-validate="true">
+        <input type="hidden" name="action" id="maintAction" value="add">
+        <input type="hidden" name="record_id" id="maintRecordId" value="">
+
+        <div class="modal-body">
+            <!-- Select Tree -->
+            <div class="form-group">
+                <label for="maint_tree_id" class="form-label">Tree <span style="color: #dc2626;">*</span></label>
+                <select id="maint_tree_id" name="tree_id" class="form-select" required>
+                    <option value="">-- Choose Tree --</option>
+                    {% for t in trees %}
+                        <option value="{{ t.id }}">{{ t.tree_code }} - {{ t.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="maintenance_date" class="form-label">Maintenance Date <span style="color: #dc2626;">*</span></label>
+                    <input type="date" id="maintenance_date" name="maintenance_date" class="form-control" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="performed_by" class="form-label">Field Staff / Operator <span style="color: #dc2626;">*</span></label>
+                    <input type="text" id="performed_by" name="performed_by" class="form-control" placeholder="e.g. Suresh Kumar" required>
+                </div>
+            </div>
+
+            <!-- Maintenance Checkboxes -->
+            <div class="form-group">
+                <label class="form-label">Actions Performed</label>
+                <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; background: #f8fafc; padding: 12px; border-radius: var(--radius-md); border: 1px solid var(--border-color);">
+                    <label class="checkbox-group">
+                        <input type="checkbox" id="maint_watering" name="watering" value="1">
+                        <span><i class="fa-solid fa-droplet" style="color: #0284c7;"></i> Deep Watering</span>
+                    </label>
+                    <label class="checkbox-group">
+                        <input type="checkbox" id="maint_fertilization" name="fertilization" value="1">
+                        <span><i class="fa-solid fa-flask" style="color: #d97706;"></i> Fertilization & Mulch</span>
+                    </label>
+                    <label class="checkbox-group">
+                        <input type="checkbox" id="maint_pruning" name="pruning" value="1">
+                        <span><i class="fa-solid fa-scissors" style="color: #475569;"></i> Pruning & Trimming</span>
+                    </label>
+                    <label class="checkbox-group">
+                        <input type="checkbox" id="maint_disease_treatment" name="disease_treatment" value="1">
+                        <span><i class="fa-solid fa-shield-virus" style="color: #dc2626;"></i> Disease / Pest Treatment</span>
+                    </label>
+                </div>
+            </div>
+
+            <!-- Notes -->
+            <div class="form-group">
+                <label for="maint_notes" class="form-label">Field Notes & Materials Used</label>
+                <textarea id="maint_notes" name="notes" class="form-control" rows="3" placeholder="Specify fertilizer type (e.g. vermicompost), pest treatment details, or general notes..."></textarea>
+            </div>
+        </div>
+
+        <div class="modal-footer">
+            <button type="button" class="btn btn-secondary" onclick="closeModal('maintenanceModal')">Cancel</button>
+            <button type="submit" class="btn btn-primary" id="maintSubmitBtn">
+                <i class="fa-solid fa-check"></i> Save Record
+            </button>
+        </div>
+    </form>
+</dialog>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+function openAddMaintenanceModal() {
+    document.getElementById('maintAction').value = 'add';
+    document.getElementById('maintRecordId').value = '';
+    document.getElementById('maintModalTitle').innerHTML = '<i class="fa-solid fa-hand-holding-droplet" style="color: var(--primary);"></i> Log Maintenance Task';
+    document.getElementById('maint_tree_id').value = '';
+    document.getElementById('maintenance_date').value = new Date().toISOString().split('T')[0];
+    document.getElementById('performed_by').value = '';
+    document.getElementById('maint_watering').checked = true;
+    document.getElementById('maint_fertilization').checked = false;
+    document.getElementById('maint_pruning').checked = false;
+    document.getElementById('maint_disease_treatment').checked = false;
+    document.getElementById('maint_notes').value = '';
+    document.getElementById('maintSubmitBtn').innerHTML = '<i class="fa-solid fa-check"></i> Save Record';
+    window.openModal('maintenanceModal');
+}
+
+function openEditMaintenanceModal(id, treeId, date, water, fert, prune, treat, notes, by) {
+    document.getElementById('maintAction').value = 'edit';
+    document.getElementById('maintRecordId').value = id;
+    document.getElementById('maintModalTitle').innerHTML = '<i class="fa-solid fa-pen-to-square" style="color: var(--primary);"></i> Edit Maintenance Task';
+    document.getElementById('maint_tree_id').value = treeId;
+    document.getElementById('maintenance_date').value = date;
+    document.getElementById('performed_by').value = by;
+    document.getElementById('maint_watering').checked = Boolean(water);
+    document.getElementById('maint_fertilization').checked = Boolean(fert);
+    document.getElementById('maint_pruning').checked = Boolean(prune);
+    document.getElementById('maint_disease_treatment').checked = Boolean(treat);
+    document.getElementById('maint_notes').value = notes || '';
+    document.getElementById('maintSubmitBtn').innerHTML = '<i class="fa-solid fa-check"></i> Update Record';
+    window.openModal('maintenanceModal');
+}
+</script>
+{% endblock %}

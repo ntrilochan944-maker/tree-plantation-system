@@ -1,0 +1,202 @@
+{% extends "base.html" %}
+
+{% block title %}Plantation Locations{% endblock %}
+
+{% block page_title %}
+<i class="fa-solid fa-map-location-dot" style="color: var(--primary);"></i> Plantation Sites & Geographic Zones
+{% endblock %}
+
+{% block content %}
+<!-- Top Action Bar -->
+<div class="filter-bar" style="justify-content: space-between;">
+    <div style="font-size: 14px; font-weight: 600; color: #334155;">
+        <i class="fa-solid fa-earth-americas" style="color: var(--primary);"></i>
+        Total Active Sites: <strong>{{ locations|length }}</strong>
+    </div>
+    <button type="button" class="btn btn-success btn-sm" onclick="openAddLocationModal()">
+        <i class="fa-solid fa-plus"></i> Add New Location
+    </button>
+</div>
+
+<!-- Location Cards Grid -->
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 20px; margin-bottom: 24px;">
+    {% for loc in locations %}
+        <div class="card" style="display: flex; flex-direction: column; justify-content: space-between;">
+            <div>
+                <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px;">
+                    <div>
+                        <h3 style="font-size: 16px; font-weight: 700; color: var(--primary);">{{ loc.name }}</h3>
+                        <p style="font-size: 12.5px; color: var(--text-muted);">
+                            <i class="fa-solid fa-location-dot" style="color: var(--secondary-dark);"></i>
+                            {{ loc.city }}, {{ loc.state }}, {{ loc.country }}
+                        </p>
+                    </div>
+                    <span class="badge badge-healthy" style="font-size: 13px; padding: 4px 10px;">
+                        {{ loc.tree_count or 0 }} Trees
+                    </span>
+                </div>
+
+                <p style="font-size: 12.5px; color: #475569; margin-bottom: 14px; min-height: 38px;">
+                    {{ loc.description or 'Dedicated zone for environmental tree plantation and preservation.' }}
+                </p>
+
+                <!-- Health Breakdown for this Location -->
+                <div style="background: #f8fafc; border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 12px; margin-bottom: 16px;">
+                    <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; font-weight: 700; color: var(--text-light); margin-bottom: 8px;">
+                        Tree Health Distribution
+                    </div>
+                    <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                        <span class="badge badge-healthy" style="font-size: 11px;">
+                            {{ loc.healthy_count or 0 }} Healthy
+                        </span>
+                        <span class="badge badge-attention" style="font-size: 11px;">
+                            {{ loc.attention_count or 0 }} Attention
+                        </span>
+                        <span class="badge badge-critical" style="font-size: 11px;">
+                            {{ loc.critical_count or 0 }} Critical
+                        </span>
+                        <span class="badge badge-dead" style="font-size: 11px;">
+                            {{ loc.dead_count or 0 }} Dead
+                        </span>
+                    </div>
+                </div>
+
+                <div style="font-size: 12px; color: var(--text-muted); display: flex; flex-direction: column; gap: 4px;">
+                    <div><i class="fa-solid fa-vector-square" style="color: #64748b;"></i> Area: <strong>{{ loc.area_sqm }} sq. meters</strong></div>
+                    {% if loc.latitude and loc.longitude %}
+                        <div>
+                            <i class="fa-solid fa-crosshairs" style="color: #64748b;"></i> Coordinates:
+                            <code>{{ loc.latitude }}, {{ loc.longitude }}</code>
+                            <a href="https://www.google.com/maps/search/?api=1&query={{ loc.latitude }},{{ loc.longitude }}" target="_blank" rel="noopener noreferrer" style="font-size: 11px; margin-left: 6px; text-decoration: underline;">
+                                Open Map <i class="fa-solid fa-arrow-up-right-from-square" style="font-size: 10px;"></i>
+                            </a>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border-light);">
+                <button type="button" class="btn btn-secondary btn-sm" onclick="openEditLocationModal({{ loc.id }}, '{{ loc.name|escape }}', '{{ loc.city|escape }}', '{{ loc.state|escape }}', '{{ loc.country|escape }}', {{ loc.latitude or 0 }}, {{ loc.longitude or 0 }}, {{ loc.area_sqm or 0 }}, '{{ loc.description|escape or '' }}')">
+                    <i class="fa-solid fa-pen-to-square"></i> Edit
+                </button>
+                <form method="POST" action="{{ url_for('main.locations') }}" style="display: inline;" onsubmit="return confirm('Delete this location? This will cascade to trees assigned here.');">
+                    <input type="hidden" name="action" value="delete">
+                    <input type="hidden" name="location_id" value="{{ loc.id }}">
+                    <button type="submit" class="btn btn-danger btn-sm" title="Delete Location">
+                        <i class="fa-solid fa-trash"></i>
+                    </button>
+                </form>
+            </div>
+        </div>
+    {% else %}
+        <div class="card" style="grid-column: 1 / -1; text-align: center; padding: 40px; color: var(--text-muted);">
+            No plantation sites created yet. Click "Add New Location" to define afforestation zones.
+        </div>
+    {% endfor %}
+</div>
+
+<!-- Add/Edit Location Modal -->
+<dialog id="locationModal" class="custom-modal">
+    <div class="modal-header">
+        <h3 class="modal-title" id="locModalTitle">
+            <i class="fa-solid fa-map-pin" style="color: var(--primary);"></i> Add Plantation Site
+        </h3>
+        <button type="button" class="modal-close" onclick="closeModal('locationModal')">&times;</button>
+    </div>
+    <form method="POST" action="{{ url_for('main.locations') }}" data-validate="true">
+        <input type="hidden" name="action" id="locAction" value="add">
+        <input type="hidden" name="location_id" id="locId" value="">
+
+        <div class="modal-body">
+            <div class="form-group">
+                <label for="loc_name" class="form-label">Location / Park Name <span style="color: #dc2626;">*</span></label>
+                <input type="text" id="loc_name" name="name" class="form-control" placeholder="e.g. Greenfield Eco Park" required>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="loc_city" class="form-label">City <span style="color: #dc2626;">*</span></label>
+                    <input type="text" id="loc_city" name="city" class="form-control" placeholder="e.g. Bengaluru" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="loc_state" class="form-label">State / Province <span style="color: #dc2626;">*</span></label>
+                    <input type="text" id="loc_state" name="state" class="form-control" placeholder="e.g. Karnataka" required>
+                </div>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="loc_country" class="form-label">Country</label>
+                    <input type="text" id="loc_country" name="country" class="form-control" value="India">
+                </div>
+
+                <div class="form-group">
+                    <label for="loc_area" class="form-label">Total Land Area (sq. meters)</label>
+                    <input type="number" step="0.01" min="0" id="loc_area" name="area_sqm" class="form-control" placeholder="e.g. 45000">
+                </div>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="loc_lat" class="form-label">Latitude</label>
+                    <input type="number" step="0.0000001" id="loc_lat" name="latitude" class="form-control" placeholder="e.g. 12.9715987">
+                </div>
+
+                <div class="form-group">
+                    <label for="loc_lng" class="form-label">Longitude</label>
+                    <input type="number" step="0.0000001" id="loc_lng" name="longitude" class="form-control" placeholder="e.g. 77.5945627">
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label for="loc_desc" class="form-label">Description & Environmental Context</label>
+                <textarea id="loc_desc" name="description" class="form-control" rows="3" placeholder="Terrain features, biodiversity notes, accessibility..."></textarea>
+            </div>
+        </div>
+
+        <div class="modal-footer">
+            <button type="button" class="btn btn-secondary" onclick="closeModal('locationModal')">Cancel</button>
+            <button type="submit" class="btn btn-primary" id="locSubmitBtn">
+                <i class="fa-solid fa-check"></i> Save Location
+            </button>
+        </div>
+    </form>
+</dialog>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+function openAddLocationModal() {
+    document.getElementById('locAction').value = 'add';
+    document.getElementById('locId').value = '';
+    document.getElementById('locModalTitle').innerHTML = '<i class="fa-solid fa-map-pin" style="color: var(--primary);"></i> Add Plantation Site';
+    document.getElementById('loc_name').value = '';
+    document.getElementById('loc_city').value = '';
+    document.getElementById('loc_state').value = '';
+    document.getElementById('loc_country').value = 'India';
+    document.getElementById('loc_area').value = '';
+    document.getElementById('loc_lat').value = '';
+    document.getElementById('loc_lng').value = '';
+    document.getElementById('loc_desc').value = '';
+    document.getElementById('locSubmitBtn').innerHTML = '<i class="fa-solid fa-check"></i> Save Location';
+    window.openModal('locationModal');
+}
+
+function openEditLocationModal(id, name, city, state, country, lat, lng, area, desc) {
+    document.getElementById('locAction').value = 'edit';
+    document.getElementById('locId').value = id;
+    document.getElementById('locModalTitle').innerHTML = '<i class="fa-solid fa-pen-to-square" style="color: var(--primary);"></i> Edit Plantation Site';
+    document.getElementById('loc_name').value = name;
+    document.getElementById('loc_city').value = city;
+    document.getElementById('loc_state').value = state;
+    document.getElementById('loc_country').value = country || 'India';
+    document.getElementById('loc_area').value = area || '';
+    document.getElementById('loc_lat').value = lat || '';
+    document.getElementById('loc_lng').value = lng || '';
+    document.getElementById('loc_desc').value = desc || '';
+    document.getElementById('locSubmitBtn').innerHTML = '<i class="fa-solid fa-check"></i> Update Location';
+    window.openModal('locationModal');
+}
+</script>
+{% endblock %}

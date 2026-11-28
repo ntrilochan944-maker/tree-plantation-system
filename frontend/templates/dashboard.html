@@ -1,0 +1,268 @@
+{% extends "base.html" %}
+
+{% block title %}Admin Dashboard{% endblock %}
+
+{% block page_title %}
+<i class="fa-solid fa-gauge-high" style="color: var(--primary);"></i> Plantation Executive Dashboard
+{% endblock %}
+
+{% block content %}
+<!-- 1. Statistics Cards -->
+<section class="stats-grid">
+    <!-- Card 1: Total Trees Planted -->
+    <div class="stat-card">
+        <div>
+            <div class="stat-label">Total Trees Planted</div>
+            <div class="stat-value">{{ stats.total_trees or 0 }}</div>
+            <div class="stat-subtext">Across all monitored zones</div>
+        </div>
+        <div class="stat-icon icon-forest">
+            <i class="fa-solid fa-tree"></i>
+        </div>
+    </div>
+
+    <!-- Card 2: Healthy Trees -->
+    <div class="stat-card">
+        <div>
+            <div class="stat-label">Healthy Trees</div>
+            <div class="stat-value" style="color: var(--primary);">{{ stats.healthy_trees or 0 }}</div>
+            <div class="stat-subtext">Optimal canopy & foliage</div>
+        </div>
+        <div class="stat-icon icon-emerald">
+            <i class="fa-solid fa-heart-pulse"></i>
+        </div>
+    </div>
+
+    <!-- Card 3: Trees Needing Attention -->
+    <div class="stat-card">
+        <div>
+            <div class="stat-label">Needs Attention</div>
+            <div class="stat-value" style="color: #d97706;">{{ stats.attention_trees or 0 }}</div>
+            <div class="stat-subtext">{{ stats.critical_trees or 0 }} Critical condition</div>
+        </div>
+        <div class="stat-icon icon-amber">
+            <i class="fa-solid fa-triangle-exclamation"></i>
+        </div>
+    </div>
+
+    <!-- Card 4: Total Plantation Locations -->
+    <div class="stat-card">
+        <div>
+            <div class="stat-label">Plantation Locations</div>
+            <div class="stat-value">{{ stats.total_locations or 0 }}</div>
+            <div class="stat-subtext">Active afforestation sites</div>
+        </div>
+        <div class="stat-icon icon-blue">
+            <i class="fa-solid fa-map-location-dot"></i>
+        </div>
+    </div>
+
+    <!-- Card 5: Tree Survival Rate -->
+    <div class="stat-card">
+        <div>
+            <div class="stat-label">Tree Survival Rate</div>
+            <div class="stat-value" style="color: var(--secondary-dark);">{{ stats.survival_rate or 100.0 }}%</div>
+            <div class="stat-subtext">{{ stats.dead_trees or 0 }} non-surviving trees</div>
+        </div>
+        <div class="stat-icon icon-teal">
+            <i class="fa-solid fa-chart-pie"></i>
+        </div>
+    </div>
+
+    <!-- Card 6: Total Maintenance Activities -->
+    <div class="stat-card">
+        <div>
+            <div class="stat-label">Maintenance Activities</div>
+            <div class="stat-value">{{ stats.total_maintenance or 0 }}</div>
+            <div class="stat-subtext">Watering, pruning, pest care</div>
+        </div>
+        <div class="stat-icon icon-forest">
+            <i class="fa-solid fa-hand-holding-droplet"></i>
+        </div>
+    </div>
+</section>
+
+<!-- 2. Charts Section -->
+<section class="charts-grid">
+    <!-- Chart 1: Monthly Plantation Statistics -->
+    <div class="card">
+        <div class="card-header">
+            <h2 class="card-title">
+                <i class="fa-solid fa-chart-column" style="color: var(--primary);"></i>
+                Monthly Plantation Statistics
+            </h2>
+            <span style="font-size: 11px; color: var(--text-muted);">Real-time count</span>
+        </div>
+        <div class="chart-container">
+            <canvas id="monthlyPlantationChart"></canvas>
+        </div>
+    </div>
+
+    <!-- Chart 2: Tree Health Distribution -->
+    <div class="card">
+        <div class="card-header">
+            <h2 class="card-title">
+                <i class="fa-solid fa-chart-pie" style="color: var(--secondary);"></i>
+                Tree Health Distribution
+            </h2>
+            <span style="font-size: 11px; color: var(--text-muted);">Current health status</span>
+        </div>
+        <div class="chart-container">
+            <canvas id="healthDistributionChart"></canvas>
+        </div>
+    </div>
+
+    <!-- Chart 3: Tree Growth Progress -->
+    <div class="card">
+        <div class="card-header">
+            <h2 class="card-title">
+                <i class="fa-solid fa-arrow-trend-up" style="color: var(--primary);"></i>
+                Tree Growth Progress (Initial vs Current Height)
+            </h2>
+            <span style="font-size: 11px; color: var(--text-muted);">Meters by species</span>
+        </div>
+        <div class="chart-container">
+            <canvas id="growthProgressChart"></canvas>
+        </div>
+    </div>
+
+    <!-- Chart 4: Location-wise Plantation Statistics -->
+    <div class="card">
+        <div class="card-header">
+            <h2 class="card-title">
+                <i class="fa-solid fa-location-dot" style="color: #059669;"></i>
+                Location-wise Plantation Statistics
+            </h2>
+            <span style="font-size: 11px; color: var(--text-muted);">Tree density</span>
+        </div>
+        <div class="chart-container">
+            <canvas id="locationPlantationChart"></canvas>
+        </div>
+    </div>
+</section>
+
+<!-- 3. Recent Plantation Activities Table -->
+<section class="card" style="margin-bottom: 24px;">
+    <div class="card-header">
+        <h2 class="card-title">
+            <i class="fa-solid fa-clock-rotate-left" style="color: var(--primary);"></i>
+            Recent Plantation Activities & Drives
+        </h2>
+        <a href="{{ url_for('main.plantation') }}" class="btn btn-outline btn-sm">
+            <span>View All Drives</span>
+            <i class="fa-solid fa-arrow-right"></i>
+        </a>
+    </div>
+
+    <div class="table-responsive">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Event Name</th>
+                    <th>Date</th>
+                    <th>Location</th>
+                    <th>Trees Planted</th>
+                    <th>Organizer</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% if recent_events %}
+                    {% for ev in recent_events %}
+                        <tr>
+                            <td style="font-weight: 600;">{{ ev.event_name }}</td>
+                            <td>{{ ev.event_date }}</td>
+                            <td>
+                                <i class="fa-solid fa-location-dot" style="color: var(--primary); font-size: 11px;"></i>
+                                {{ ev.location_name or 'Unspecified Site' }}
+                            </td>
+                            <td>
+                                <span class="badge badge-healthy" style="font-size: 12px;">
+                                    <i class="fa-solid fa-tree"></i> {{ ev.trees_planted }} saplings
+                                </span>
+                            </td>
+                            <td>{{ ev.organizer_name }}</td>
+                            <td>
+                                <a href="{{ url_for('main.plantation') }}" class="btn btn-secondary btn-sm" title="View in Plantation Module">
+                                    <i class="fa-solid fa-up-right-from-square"></i> Details
+                                </a>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                {% else %}
+                    <tr>
+                        <td colspan="6" style="text-align: center; color: var(--text-muted); padding: 24px;">
+                            No recent plantation events recorded.
+                        </td>
+                    </tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<!-- 4. Latest Trees Registered -->
+<section class="card">
+    <div class="card-header">
+        <h2 class="card-title">
+            <i class="fa-solid fa-leaf" style="color: var(--secondary-dark);"></i>
+            Recently Registered Trees
+        </h2>
+        <a href="{{ url_for('main.trees_list') }}" class="btn btn-outline btn-sm">
+            <span>Manage All Trees</span>
+            <i class="fa-solid fa-arrow-right"></i>
+        </a>
+    </div>
+
+    <div class="table-responsive">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Tree ID</th>
+                    <th>Tree Name</th>
+                    <th>Species</th>
+                    <th>Location</th>
+                    <th>Plantation Date</th>
+                    <th>Health Status</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% if recent_trees %}
+                    {% for tree in recent_trees %}
+                        <tr>
+                            <td><code>{{ tree.tree_code }}</code></td>
+                            <td style="font-weight: 600;">{{ tree.name }}</td>
+                            <td style="font-style: italic; color: var(--text-muted);">{{ tree.species }}</td>
+                            <td>{{ tree.location_name or 'General Site' }}</td>
+                            <td>{{ tree.plantation_date }}</td>
+                            <td>
+                                {% if tree.health_status == 'Healthy' %}
+                                    <span class="badge badge-healthy">Healthy</span>
+                                {% elif tree.health_status == 'Needs Attention' %}
+                                    <span class="badge badge-attention">Needs Attention</span>
+                                {% elif tree.health_status == 'Critical' %}
+                                    <span class="badge badge-critical">Critical</span>
+                                {% else %}
+                                    <span class="badge badge-dead">Dead</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <button type="button" class="btn btn-secondary btn-sm" onclick="viewTreeDetails({{ tree.id }})">
+                                    <i class="fa-solid fa-eye"></i> View
+                                </button>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                {% else %}
+                    <tr>
+                        <td colspan="7" style="text-align: center; color: var(--text-muted); padding: 24px;">
+                            No trees registered yet.
+                        </td>
+                    </tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}

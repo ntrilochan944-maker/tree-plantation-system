@@ -1,0 +1,246 @@
+{% extends "base.html" %}
+
+{% block title %}Tree Monitoring & Health Audits{% endblock %}
+
+{% block page_title %}
+<i class="fa-solid fa-clipboard-check" style="color: var(--primary);"></i> Tree Monitoring & Health Audits
+{% endblock %}
+
+{% block content %}
+<!-- Filter and Action Bar -->
+<div class="filter-bar">
+    <form method="GET" action="{{ url_for('main.monitoring') }}" style="display: flex; gap: 12px; flex: 1; align-items: center; flex-wrap: wrap;">
+        <!-- Filter: Tree -->
+        <div style="flex: 1; min-width: 180px;">
+            <select name="tree_id" class="form-select">
+                <option value="">All Monitored Trees</option>
+                {% for t in trees %}
+                    <option value="{{ t.id }}" {% if current_tree == (t.id|string) %}selected{% endif %}>
+                        {{ t.tree_code }} - {{ t.name }}
+                    </option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <!-- Filter: Health Status -->
+        <div style="flex: 1; min-width: 160px;">
+            <select name="health_status" class="form-select">
+                <option value="">All Health Statuses</option>
+                <option value="Healthy" {% if current_health == 'Healthy' %}selected{% endif %}>Healthy</option>
+                <option value="Needs Attention" {% if current_health == 'Needs Attention' %}selected{% endif %}>Needs Attention</option>
+                <option value="Critical" {% if current_health == 'Critical' %}selected{% endif %}>Critical</option>
+                <option value="Dead" {% if current_health == 'Dead' %}selected{% endif %}>Dead</option>
+            </select>
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-sm">
+            <i class="fa-solid fa-filter"></i> Filter
+        </button>
+        {% if current_health or current_tree %}
+            <a href="{{ url_for('main.monitoring') }}" class="btn btn-secondary btn-sm">Clear</a>
+        {% endif %}
+    </form>
+    <button type="button" class="btn btn-success btn-sm" onclick="openAddInspectionModal()">
+        <i class="fa-solid fa-plus"></i> Record Inspection
+    </button>
+</div>
+
+<!-- Monitoring Logs Table Card -->
+<div class="card">
+    <div class="card-header">
+        <h2 class="card-title">
+            <span>Inspection Log History</span>
+            <span style="font-size: 13px; font-weight: normal; color: var(--text-muted); margin-left: 8px;">
+                ({{ records|length }} observations)
+            </span>
+        </h2>
+    </div>
+
+    <div class="table-responsive">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>Tree Code & Name</th>
+                    <th>Observed Height</th>
+                    <th>Health Status</th>
+                    <th>Growth Progress</th>
+                    <th>Watering Condition</th>
+                    <th>Disease & Damage Notes</th>
+                    <th>Auditor / Inspector</th>
+                    <th style="text-align: right;">Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% if records %}
+                    {% for rec in records %}
+                        <tr>
+                            <td style="font-weight: 600;">{{ rec.inspection_date }}</td>
+                            <td>
+                                <div><code>{{ rec.tree_code }}</code></div>
+                                <span style="font-size: 12px; color: var(--text-main);">{{ rec.tree_name }}</span>
+                            </td>
+                            <td><strong>{{ rec.height }} m</strong></td>
+                            <td>
+                                {% if rec.health_status == 'Healthy' %}
+                                    <span class="badge badge-healthy"><i class="fa-solid fa-circle-check"></i> Healthy</span>
+                                {% elif rec.health_status == 'Needs Attention' %}
+                                    <span class="badge badge-attention"><i class="fa-solid fa-triangle-exclamation"></i> Needs Attention</span>
+                                {% elif rec.health_status == 'Critical' %}
+                                    <span class="badge badge-critical"><i class="fa-solid fa-radiation"></i> Critical</span>
+                                {% else %}
+                                    <span class="badge badge-dead"><i class="fa-solid fa-skull"></i> Dead</span>
+                                {% endif %}
+                            </td>
+                            <td>{{ rec.growth_progress }}</td>
+                            <td>
+                                <span style="display: inline-flex; align-items: center; gap: 4px; font-size: 12px;">
+                                    <i class="fa-solid fa-droplet" style="color: #0284c7;"></i>
+                                    {{ rec.watering_status }}
+                                </span>
+                            </td>
+                            <td style="max-width: 250px; font-size: 12px; color: #475569;">
+                                {{ rec.disease_damage_notes or 'Foliage and bark clear; no abnormalities observed.' }}
+                            </td>
+                            <td>{{ rec.inspector_name }}</td>
+                            <td style="text-align: right;">
+                                <form method="POST" action="{{ url_for('main.monitoring') }}" style="display: inline;" onsubmit="return confirm('Remove this monitoring entry?');">
+                                    <input type="hidden" name="action" value="delete">
+                                    <input type="hidden" name="record_id" value="{{ rec.id }}">
+                                    <button type="submit" class="btn btn-danger btn-sm" title="Delete inspection entry">
+                                        <i class="fa-solid fa-trash"></i>
+                                    </button>
+                                </form>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                {% else %}
+                    <tr>
+                        <td colspan="9" style="text-align: center; color: var(--text-muted); padding: 32px;">
+                            No monitoring records match your selection. Click "Record Inspection" to log tree condition.
+                        </td>
+                    </tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Add Monitoring Record Modal -->
+<dialog id="inspectionModal" class="custom-modal">
+    <div class="modal-header">
+        <h3 class="modal-title">
+            <i class="fa-solid fa-notes-medical" style="color: var(--primary);"></i> Add Tree Monitoring Record
+        </h3>
+        <button type="button" class="modal-close" onclick="closeModal('inspectionModal')">&times;</button>
+    </div>
+    <form method="POST" action="{{ url_for('main.monitoring') }}" data-validate="true">
+        <input type="hidden" name="action" value="add">
+
+        <div class="modal-body">
+            <!-- Select Tree -->
+            <div class="form-group">
+                <label for="inspect_tree_id" class="form-label">Monitored Tree <span style="color: #dc2626;">*</span></label>
+                <select id="inspect_tree_id" name="tree_id" class="form-select" required onchange="syncTreeDefaults(this)">
+                    <option value="">-- Choose Tree --</option>
+                    {% for t in trees %}
+                        <option value="{{ t.id }}" data-height="{{ t.current_height }}" data-status="{{ t.health_status }}">
+                            {{ t.tree_code }} - {{ t.name }} (Current: {{ t.current_height }}m, {{ t.health_status }})
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="inspection_date" class="form-label">Inspection Date <span style="color: #dc2626;">*</span></label>
+                    <input type="date" id="inspection_date" name="inspection_date" class="form-control" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="inspect_height" class="form-label">Observed Height (meters) <span style="color: #dc2626;">*</span></label>
+                    <input type="number" step="0.01" min="0" id="inspect_height" name="height" class="form-control" placeholder="e.g. 2.15" required>
+                </div>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="inspect_health_status" class="form-label">Health Status <span style="color: #dc2626;">*</span></label>
+                    <select id="inspect_health_status" name="health_status" class="form-select" required>
+                        <option value="Healthy">Healthy</option>
+                        <option value="Needs Attention">Needs Attention</option>
+                        <option value="Critical">Critical</option>
+                        <option value="Dead">Dead</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="growth_progress" class="form-label">Growth Progress</label>
+                    <select id="growth_progress" name="growth_progress" class="form-select">
+                        <option value="Fast">Fast</option>
+                        <option value="Normal" selected>Normal</option>
+                        <option value="Slow">Slow</option>
+                        <option value="Stunted">Stunted</option>
+                        <option value="No Growth">No Growth</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="watering_status" class="form-label">Soil & Watering Status</label>
+                    <select id="watering_status" name="watering_status" class="form-select">
+                        <option value="Adequate" selected>Adequate</option>
+                        <option value="Dry">Dry / Needs Water</option>
+                        <option value="Overwatered">Overwatered / Waterlogged</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="inspector_name" class="form-label">Inspector Name <span style="color: #dc2626;">*</span></label>
+                    <input type="text" id="inspector_name" name="inspector_name" class="form-control" placeholder="e.g. Dr. Ananya Sharma" required>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label for="disease_damage_notes" class="form-label">Disease, Pest or Damage Observations</label>
+                <textarea id="disease_damage_notes" name="disease_damage_notes" class="form-control" rows="3" placeholder="Note signs of leaf chlorosis, pest infestation, physical stem breaks, etc."></textarea>
+            </div>
+            
+            <div style="background: #f0fdf4; border: 1px solid #86efac; border-radius: var(--radius-sm); padding: 10px; font-size: 12px; color: var(--primary);">
+                <i class="fa-solid fa-circle-info"></i> Submitting this audit automatically syncs the tree's current height and health status.
+            </div>
+        </div>
+
+        <div class="modal-footer">
+            <button type="button" class="btn btn-secondary" onclick="closeModal('inspectionModal')">Cancel</button>
+            <button type="submit" class="btn btn-primary">
+                <i class="fa-solid fa-check"></i> Save Inspection Record
+            </button>
+        </div>
+    </form>
+</dialog>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+function openAddInspectionModal() {
+    document.getElementById('inspection_date').value = new Date().toISOString().split('T')[0];
+    document.getElementById('inspect_tree_id').value = '';
+    document.getElementById('inspect_height').value = '';
+    document.getElementById('inspect_health_status').value = 'Healthy';
+    document.getElementById('disease_damage_notes').value = '';
+    window.openModal('inspectionModal');
+}
+
+function syncTreeDefaults(select) {
+    const selectedOption = select.options[select.selectedIndex];
+    if (selectedOption) {
+        const height = selectedOption.getAttribute('data-height');
+        const status = selectedOption.getAttribute('data-status');
+        if (height) document.getElementById('inspect_height').value = height;
+        if (status) document.getElementById('inspect_health_status').value = status;
+    }
+}
+</script>
+{% endblock %}

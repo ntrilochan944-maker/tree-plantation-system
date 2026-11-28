@@ -1,0 +1,133 @@
+{% extends "base.html" %}
+
+{% block title %}{% if is_edit %}Edit Tree #{{ form_data.tree_code }}{% else %}Register New Tree{% endif %}{% endblock %}
+
+{% block page_title %}
+<i class="fa-solid fa-{% if is_edit %}pen-to-square{% else %}seedling{% endif %}" style="color: var(--primary);"></i>
+{% if is_edit %}Edit Tree Record: {{ form_data.tree_code }}{% else %}New Tree Registration{% endif %}
+{% endblock %}
+
+{% block content %}
+<div class="card" style="max-width: 900px; margin: 0 auto;">
+    <div class="card-header">
+        <h2 class="card-title">
+            <span>{% if is_edit %}Update Tree Information{% else %}Tree Registration Form{% endif %}</span>
+        </h2>
+        <a href="{{ url_for('main.trees_list') }}" class="btn btn-secondary btn-sm">
+            <i class="fa-solid fa-arrow-left"></i> Back to Catalog
+        </a>
+    </div>
+
+    <form method="POST" action="{% if is_edit %}{{ url_for('main.edit_tree', tree_id=tree_id) }}{% else %}{{ url_for('main.add_tree') }}{% endif %}" data-validate="true" style="padding: 10px 0;">
+        <div class="form-row">
+            <!-- Tree Code / ID -->
+            <div class="form-group">
+                <label for="tree_code" class="form-label">
+                    Tree ID / Code <small style="color: var(--text-muted); font-weight: normal;">(Auto-generated if blank)</small>
+                </label>
+                <input type="text" id="tree_code" name="tree_code" class="form-control" placeholder="e.g. TREE-2026-0012" value="{{ form_data.tree_code or '' }}">
+            </div>
+
+            <!-- Tree Common Name -->
+            <div class="form-group">
+                <label for="name" class="form-label">Tree Common Name <span style="color: #dc2626;">*</span></label>
+                <input type="text" id="name" name="name" class="form-control" placeholder="e.g. Sacred Neem, Royal Oak" value="{{ form_data.name or '' }}" required>
+            </div>
+        </div>
+
+        <div class="form-row">
+            <!-- Botanical Species -->
+            <div class="form-group">
+                <label for="species" class="form-label">Botanical Species <span style="color: #dc2626;">*</span></label>
+                <input type="text" id="species" name="species" class="form-control" placeholder="e.g. Azadirachta indica, Quercus robur" value="{{ form_data.species or '' }}" required>
+            </div>
+
+            <!-- Plantation Date -->
+            <div class="form-group">
+                <label for="plantation_date" class="form-label">Plantation Date <span style="color: #dc2626;">*</span></label>
+                <input type="date" id="plantation_date" name="plantation_date" class="form-control" value="{{ form_data.plantation_date or '' }}" required>
+            </div>
+        </div>
+
+        <div class="form-row">
+            <!-- Location -->
+            <div class="form-group">
+                <label for="location_id" class="form-label">Plantation Location <span style="color: #dc2626;">*</span></label>
+                <select id="location_id" name="location_id" class="form-select" required>
+                    <option value="">-- Select Location --</option>
+                    {% for loc in locations %}
+                        <option value="{{ loc.id }}" {% if (form_data.location_id|string) == (loc.id|string) %}selected{% endif %}>
+                            {{ loc.name }} ({{ loc.city }})
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <!-- Watering Frequency -->
+            <div class="form-group">
+                <label for="watering_frequency" class="form-label">Watering Frequency <span style="color: #dc2626;">*</span></label>
+                <select id="watering_frequency" name="watering_frequency" class="form-select" required>
+                    <option value="Daily" {% if form_data.watering_frequency == 'Daily' %}selected{% endif %}>Daily</option>
+                    <option value="Twice a week" {% if form_data.watering_frequency == 'Twice a week' or not form_data.watering_frequency %}selected{% endif %}>Twice a week</option>
+                    <option value="Weekly" {% if form_data.watering_frequency == 'Weekly' %}selected{% endif %}>Weekly</option>
+                    <option value="Bi-weekly" {% if form_data.watering_frequency == 'Bi-weekly' %}selected{% endif %}>Bi-weekly</option>
+                    <option value="Monthly" {% if form_data.watering_frequency == 'Monthly' %}selected{% endif %}>Monthly</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="form-row">
+            <!-- Initial Height -->
+            <div class="form-group">
+                <label for="initial_height" class="form-label">Initial Height (meters) <span style="color: #dc2626;">*</span></label>
+                <input type="number" step="0.01" min="0" id="initial_height" name="initial_height" class="form-control" placeholder="e.g. 0.85" value="{{ form_data.initial_height or '' }}" required>
+            </div>
+
+            <!-- Current Height -->
+            <div class="form-group">
+                <label for="current_height" class="form-label">Current Height (meters)</label>
+                <input type="number" step="0.01" min="0" id="current_height" name="current_height" class="form-control" placeholder="Leave blank to match initial height" value="{{ form_data.current_height or '' }}">
+            </div>
+
+            <!-- Health Status -->
+            <div class="form-group">
+                <label for="health_status" class="form-label">Health Status <span style="color: #dc2626;">*</span></label>
+                <select id="health_status" name="health_status" class="form-select" required>
+                    <option value="Healthy" {% if form_data.health_status == 'Healthy' or not form_data.health_status %}selected{% endif %}>Healthy</option>
+                    <option value="Needs Attention" {% if form_data.health_status == 'Needs Attention' %}selected{% endif %}>Needs Attention</option>
+                    <option value="Critical" {% if form_data.health_status == 'Critical' %}selected{% endif %}>Critical</option>
+                    <option value="Dead" {% if form_data.health_status == 'Dead' %}selected{% endif %}>Dead</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="form-row">
+            <!-- Latitude -->
+            <div class="form-group">
+                <label for="latitude" class="form-label">GPS Latitude</label>
+                <input type="number" step="0.0000001" id="latitude" name="latitude" class="form-control" placeholder="e.g. 12.9715987" value="{{ form_data.latitude or '' }}">
+            </div>
+
+            <!-- Longitude -->
+            <div class="form-group">
+                <label for="longitude" class="form-label">GPS Longitude</label>
+                <input type="number" step="0.0000001" id="longitude" name="longitude" class="form-control" placeholder="e.g. 77.5945627" value="{{ form_data.longitude or '' }}">
+            </div>
+        </div>
+
+        <!-- Description / Notes -->
+        <div class="form-group">
+            <label for="description" class="form-label">Description & Observations</label>
+            <textarea id="description" name="description" class="form-control" rows="3" placeholder="Enter notes about soil condition, special care requirements, or planting context...">{{ form_data.description or '' }}</textarea>
+        </div>
+
+        <div style="display: flex; justify-content: flex-end; gap: 12px; margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--border-light);">
+            <a href="{{ url_for('main.trees_list') }}" class="btn btn-secondary">Cancel</a>
+            <button type="submit" class="btn btn-primary">
+                <i class="fa-solid fa-check"></i>
+                <span>{% if is_edit %}Save Changes{% else %}Register Tree Record{% endif %}</span>
+            </button>
+        </div>
+    </form>
+</div>
+{% endblock %}

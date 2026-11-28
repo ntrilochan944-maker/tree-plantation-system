@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="100%" height="100%">
+  <defs>
+    <linearGradient id="leafGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#22c55e" />
+      <stop offset="100%" stop-color="#166534" />
+    </linearGradient>
+    <linearGradient id="trunkGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#78350f" />
+      <stop offset="100%" stop-color="#451a03" />
+    </linearGradient>
+  </defs>
+  <!-- Background circle with soft ring -->
+  <circle cx="100" cy="100" r="92" fill="#f0fdf4" stroke="#86efac" stroke-width="4" />
+  
+  <!-- Stylized Trunk -->
+  <path d="M93 160 L93 115 Q82 105 76 90 Q88 95 97 108 L97 160 Z" fill="url(#trunkGrad)" />
+  <path d="M107 160 L107 115 Q118 105 124 90 Q112 95 103 108 L103 160 Z" fill="url(#trunkGrad)" opacity="0.85" />
+  <rect x="94" y="105" width="12" height="55" rx="3" fill="url(#trunkGrad)" />
+
+  <!-- Foliage Canopy Layers -->
+  <!-- Top Center Canopy -->
+  <circle cx="100" cy="70" r="38" fill="url(#leafGrad)" />
+  <!-- Left Canopy -->
+  <circle cx="68" cy="92" r="30" fill="url(#leafGrad)" />
+  <!-- Right Canopy -->
+  <circle cx="132" cy="92" r="30" fill="url(#leafGrad)" />
+  
+  <!-- Inner Highlight Leaves -->
+  <path d="M100 50 Q115 65 100 80 Q85 65 100 50 Z" fill="#86efac" opacity="0.6" />
+  <path d="M72 82 Q85 92 75 105 Q62 95 72 82 Z" fill="#86efac" opacity="0.5" />
+  <path d="M128 82 Q138 95 125 105 Q115 92 128 82 Z" fill="#86efac" opacity="0.5" />
+
+  <!-- Ground Mound -->
+  <path d="M40 160 Q100 148 160 160 Q100 168 40 160 Z" fill="#166534" />
+</svg>
