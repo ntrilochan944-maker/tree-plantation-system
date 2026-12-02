@@ -1,0 +1,11 @@
+
+venv/
+.venv/
+__pycache__/
+*.pyc
+.env
+.env.txt
+.git/
+.github/
+.vscode/
+Tree_Plantation_System/

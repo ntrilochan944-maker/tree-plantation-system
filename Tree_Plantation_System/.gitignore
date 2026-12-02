@@ -34,3 +34,9 @@ wheels/
 *.swo
 .DS_Store
 Thumbs.db
+# Environment files
+.env
+.env.txt
+
+# Virtual environments
+.venv/
